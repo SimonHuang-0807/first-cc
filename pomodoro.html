@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🍅 番茄钟</title>
+<style>
+  :root {
+    --bg: #1a1a2e;
+    --card-bg: #16213e;
+    --text: #e0e0e0;
+    --text-secondary: #a0a0b0;
+    --accent: #e94560;
+    --accent-glow: rgba(233, 69, 96, 0.3);
+    --rest-accent: #4ecca3;
+    --rest-glow: rgba(78, 204, 163, 0.3);
+    --btn-bg: #0f3460;
+    --btn-hover: #1a4a7a;
+    --ring-bg: #2a2a4a;
+    --divider: #2a2a4a;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    background: var(--bg);
+    background-image:
+      radial-gradient(ellipse at 50% 0%, rgba(233, 69, 96, 0.08) 0%, transparent 60%),
+      radial-gradient(ellipse at 50% 100%, rgba(78, 204, 163, 0.06) 0%, transparent 60%);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+    -webkit-user-select: none;
+    overflow-x: hidden;
+  }
+
+  .container {
+    width: 420px;
+    max-width: 95vw;
+  }
+
+  .card {
+    background: var(--card-bg);
+    border-radius: 24px;
+    padding: 40px 36px 32px;
+    box-shadow:
+      0 20px 60px rgba(0,0,0,0.4),
+      0 0 0 1px rgba(255,255,255,0.05) inset;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+
+  }
+
+  .header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+  .header .icon { font-size: 32px; }
+  .header h1 {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    background: linear-gradient(135deg, #e94560, #ff6b81);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .phase-label {
+    font-size: 13px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 3px;
+    margin-bottom: 20px;
+    padding: 4px 16px;
+    border-radius: 20px;
+    transition: all 0.4s ease;
+  }
+  .phase-label.work {
+    color: #e94560;
+    background: rgba(233, 69, 96, 0.12);
+    border: 1px solid rgba(233, 69, 96, 0.25);
+  }
+  .phase-label.short-break {
+    color: #4ecca3;
+    background: rgba(78, 204, 163, 0.12);
+    border: 1px solid rgba(78, 204, 163, 0.25);
+  }
+  .phase-label.long-break {
+    color: #74b9ff;
+    background: rgba(116, 185, 255, 0.12);
+    border: 1px solid rgba(116, 185, 255, 0.25);
+  }
+
+  /* Circular Progress */
+  .timer-ring-wrapper {
+    position: relative;
+    width: 260px;
+    height: 260px;
+    margin-bottom: 24px;
+  }
+  .timer-ring-wrapper svg {
+    transform: rotate(-90deg);
+    width: 260px;
+    height: 260px;
+  }
+  .ring-bg {
+    fill: none;
+    stroke: var(--ring-bg);
+    stroke-width: 8;
+  }
+  .ring-progress {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 8;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.9s linear, stroke 0.5s ease;
+  }
+  .ring-progress.rest {
+    stroke: var(--rest-accent);
+  }
+  .ring-progress.long-rest {
+    stroke: #74b9ff;
+  }
+
+  .timer-display {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+  }
+  .timer-time {
+    font-size: 56px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    font-family: 'SF Mono', 'Cascadia Code', 'Consolas', 'PingFang SC', monospace;
+    letter-spacing: 2px;
+    line-height: 1;
+    transition: color 0.5s ease;
+  }
+  .timer-time.work { color: #e94560; }
+  .timer-time.short-break { color: #4ecca3; }
+  .timer-time.long-break { color: #74b9ff; }
+
+  .status-text {
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin-top: 6px;
+    letter-spacing: 1px;
+    transition: color 0.3s;
+  }
+
+  /* Controls */
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+  .btn {
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+    font-weight: 600;
+    border-radius: 12px;
+    transition: all 0.2s ease;
+    outline: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .btn:active { transform: scale(0.95); }
+
+  .btn-start {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    font-size: 22px;
+    background: var(--accent);
+    color: #fff;
+    box-shadow: 0 6px 24px var(--accent-glow);
+  }
+  .btn-start:hover {
+    box-shadow: 0 8px 32px rgba(233, 69, 96, 0.5);
+    transform: translateY(-2px);
+  }
+  .btn-start.running {
+    background: #ffc107;
+    color: #1a1a2e;
+    box-shadow: 0 6px 24px rgba(255, 193, 7, 0.35);
+  }
+
+  .btn-secondary {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    font-size: 16px;
+    background: var(--btn-bg);
+    color: var(--text);
+  }
+  .btn-secondary:hover {
+    background: var(--btn-hover);
+    transform: translateY(-1px);
+  }
+
+  /* Session counter */
+  .session-info {
+    display: flex;
+    gap: 28px;
+    margin-bottom: 8px;
+  }
+  .session-item {
+    text-align: center;
+  }
+  .session-num {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .session-label {
+    font-size: 11px;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-top: 2px;
+  }
+
+  .session-dots {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+  .session-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--ring-bg);
+    transition: all 0.4s ease;
+  }
+  .session-dot.done {
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent-glow);
+  }
+  .session-dot.current {
+    background: transparent;
+    border: 2px solid var(--accent);
+    animation: dot-pulse 1.5s ease-in-out infinite;
+  }
+  @keyframes dot-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 var(--accent-glow); }
+    50% { box-shadow: 0 0 0 8px transparent; }
+  }
+
+  /* Settings */
+  .settings-toggle {
+    background: none;
+    border: 1px solid var(--divider);
+    color: var(--text-secondary);
+    cursor: pointer;
+    font-size: 12px;
+    padding: 6px 16px;
+    border-radius: 20px;
+    font-family: inherit;
+    letter-spacing: 1px;
+    transition: all 0.2s;
+    margin-bottom: 4px;
+  }
+  .settings-toggle:hover {
+    color: var(--text);
+    border-color: var(--text-secondary);
+  }
+
+  .settings-panel {
+    width: 100%;
+    overflow: hidden;
+    max-height: 0;
+    opacity: 0;
+    transition: max-height 0.35s ease, opacity 0.25s ease, padding 0.35s ease;
+    padding: 0 8px;
+  }
+  .settings-panel.open {
+    max-height: 200px;
+    opacity: 1;
+    padding: 12px 8px;
+  }
+  .settings-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .settings-row label {
+    font-size: 13px;
+    color: var(--text-secondary);
+  }
+  .settings-row input {
+    width: 64px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--divider);
+    background: var(--btn-bg);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 14px;
+    text-align: center;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .settings-row input:focus {
+    border-color: var(--accent);
+  }
+
+  .divider {
+    width: 100%;
+    height: 1px;
+    background: var(--divider);
+    margin: 4px 0;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    background: var(--card-bg);
+    color: var(--text);
+    padding: 12px 24px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 600;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+    z-index: 100;
+    transition: transform 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    pointer-events: none;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* Keyboard hint */
+  .kbd-hint {
+    font-size: 11px;
+    color: rgba(255,255,255,0.2);
+    margin-top: 16px;
+    letter-spacing: 0.5px;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="card">
+    <!-- Header -->
+    <div class="header">
+      <span class="icon">🍅</span>
+      <h1>番茄钟</h1>
+    </div>
+
+    <!-- Phase Label -->
+    <div class="phase-label work" id="phaseLabel">专注</div>
+
+    <!-- Timer Ring -->
+    <div class="timer-ring-wrapper">
+      <svg viewBox="0 0 260 260">
+        <circle class="ring-bg" cx="130" cy="130" r="120" />
+        <circle class="ring-progress" id="ringProgress" cx="130" cy="130" r="120"
+                stroke-dasharray="753.98" stroke-dashoffset="0" />
+      </svg>
+      <div class="timer-display">
+        <div class="timer-time work" id="timerTime">25:00</div>
+        <div class="status-text" id="statusText">准备开始</div>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <button class="btn btn-secondary" id="btnReset" title="重置 (R)">⟲</button>
+      <button class="btn btn-start" id="btnStart" title="开始 / 暂停 (空格)">
+        <span id="btnIcon">▶</span>
+      </button>
+      <button class="btn btn-secondary" id="btnSkip" title="跳过 (S)">⏭</button>
+    </div>
+
+    <!-- Session Dots -->
+    <div class="session-dots" id="sessionDots">
+      <div class="session-dot current"></div>
+      <div class="session-dot"></div>
+      <div class="session-dot"></div>
+      <div class="session-dot"></div>
+    </div>
+
+    <!-- Session Info -->
+    <div class="session-info">
+      <div class="session-item">
+        <div class="session-num" id="currentSession">1 / 4</div>
+        <div class="session-label">当前轮次</div>
+      </div>
+      <div class="session-item">
+        <div class="session-num" id="totalCompleted">0</div>
+        <div class="session-label">已完成</div>
+      </div>
+    </div>
+
+    <div class="divider" style="margin: 16px 0;"></div>
+
+    <!-- Settings -->
+    <button class="settings-toggle" id="btnSettings">⚙ 设置</button>
+    <div class="settings-panel" id="settingsPanel">
+      <div class="settings-row">
+        <label>专注时长 (分钟)</label>
+        <input type="number" id="inputWork" min="1" max="120" value="25">
+      </div>
+      <div class="settings-row">
+        <label>短休息 (分钟)</label>
+        <input type="number" id="inputShortBreak" min="1" max="30" value="5">
+      </div>
+      <div class="settings-row">
+        <label>长休息 (分钟)</label>
+        <input type="number" id="inputLongBreak" min="1" max="60" value="15">
+      </div>
+    </div>
+
+    <div class="kbd-hint">空格 开始/暂停 · R 重置 · S 跳过</div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+(function() {
+  // ─── DOM refs ──────────────────────────────
+  const $time     = document.getElementById('timerTime');
+  const $status   = document.getElementById('statusText');
+  const $phase    = document.getElementById('phaseLabel');
+  const $ring     = document.getElementById('ringProgress');
+  const $btnStart = document.getElementById('btnStart');
+  const $btnIcon  = document.getElementById('btnIcon');
+  const $btnReset = document.getElementById('btnReset');
+  const $btnSkip  = document.getElementById('btnSkip');
+  const $dots     = document.getElementById('sessionDots');
+  const $curSess  = document.getElementById('currentSession');
+  const $totalCmp = document.getElementById('totalCompleted');
+  const $toast    = document.getElementById('toast');
+  const $settings = document.getElementById('settingsPanel');
+  const $inputW   = document.getElementById('inputWork');
+  const $inputSB  = document.getElementById('inputShortBreak');
+  const $inputLB  = document.getElementById('inputLongBreak');
+
+  const CIRCUMFERENCE = 2 * Math.PI * 120; // ~753.98
+
+  // ─── State ─────────────────────────────────
+  const PHASE = { WORK: 'work', SHORT_BREAK: 'short-break', LONG_BREAK: 'long-break' };
+
+  let state = {
+    phase: PHASE.WORK,          // current phase
+    remaining: 25 * 60,         // seconds left
+    total: 25 * 60,             // total seconds for this phase
+    running: false,
+    pomodorosInRound: 0,        // 0-3, completed work sessions in current round
+    totalCompleted: 0,          // lifetime completed pomodoros
+    settings: {
+      work: 25,
+      shortBreak: 5,
+      longBreak: 15,
+    }
+  };
+
+  let timerId = null;
+  let toastTimer = null;
+
+  // ─── Persistence ───────────────────────────
+  function saveData() {
+    const data = {
+      totalCompleted: state.totalCompleted,
+      settings: state.settings,
+    };
+    try { localStorage.setItem('pomodoro-data', JSON.stringify(data)); } catch(e) {}
+  }
+
+  function loadData() {
+    try {
+      const raw = localStorage.getItem('pomodoro-data');
+      if (raw) {
+        const data = JSON.parse(raw);
+        state.totalCompleted = data.totalCompleted || 0;
+        if (data.settings) {
+          state.settings.work = data.settings.work || 25;
+          state.settings.shortBreak = data.settings.shortBreak || 5;
+          state.settings.longBreak = data.settings.longBreak || 15;
+        }
+      }
+    } catch(e) {}
+  }
+
+  // ─── Audio (Web Audio API) ────────────────
+  function playAlarm() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+
+      // Play a pleasant three-note ascending chime
+      const notes = [523.25, 659.25, 783.99]; // C5, E5, G5
+      notes.forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.18);
+        gain.gain.setValueAtTime(0, ctx.currentTime + i * 0.18);
+        gain.gain.linearRampToValueAtTime(0.3, ctx.currentTime + i * 0.18 + 0.04);
+        gain.gain.linearRampToValueAtTime(0, ctx.currentTime + i * 0.18 + 0.5);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + i * 0.18);
+        osc.stop(ctx.currentTime + i * 0.18 + 0.5);
+      });
+    } catch(e) { /* audio not supported */ }
+  }
+
+  // ─── Notifications ─────────────────────────
+  function requestNotificationPermission() {
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission();
+    }
+  }
+
+  function showNotification(title, body) {
+    if ('Notification' in window && Notification.permission === 'granted') {
+      new Notification(title, { body, icon: '🍅', silent: false });
+    }
+  }
+
+  // ─── Toast ─────────────────────────────────
+  function showToast(msg) {
+    $toast.textContent = msg;
+    $toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => $toast.classList.remove('show'), 2000);
+  }
+
+  // ─── UI Updates ────────────────────────────
+  function formatTime(seconds) {
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+  }
+
+  function updateDisplay() {
+    const { remaining, total, phase, running } = state;
+
+    // Time text
+    $time.textContent = formatTime(remaining);
+
+    // Progress ring
+    const progress = remaining / total;
+    const offset = CIRCUMFERENCE * (1 - progress);
+    $ring.setAttribute('stroke-dashoffset', offset);
+
+    // Phase-based colors
+    $ring.classList.remove('rest', 'long-rest');
+    $time.classList.remove('work', 'short-break', 'long-break');
+    $phase.classList.remove('work', 'short-break', 'long-break');
+
+    if (phase === PHASE.WORK) {
+      $time.classList.add('work');
+      $phase.classList.add('work');
+      $phase.textContent = '🔴 专注';
+    } else if (phase === PHASE.SHORT_BREAK) {
+      $time.classList.add('short-break');
+      $phase.classList.add('short-break');
+      $phase.textContent = '🟢 短休息';
+      $ring.classList.add('rest');
+    } else {
+      $time.classList.add('long-break');
+      $phase.classList.add('long-break');
+      $phase.textContent = '🔵 长休息';
+      $ring.classList.add('long-rest');
+    }
+
+    // Status text
+    if (running) {
+      $status.textContent = phase === PHASE.WORK ? '保持专注...' : '放松一下...';
+    } else {
+      $status.textContent = state.remaining === total ? '准备开始' : '已暂停';
+    }
+
+    // Button state
+    if (running) {
+      $btnIcon.textContent = '⏸';
+      $btnStart.classList.add('running');
+    } else {
+      $btnIcon.textContent = '▶';
+      $btnStart.classList.remove('running');
+    }
+
+    // Window title
+    const icon = phase === PHASE.WORK ? '🍅' : phase === PHASE.SHORT_BREAK ? '☕' : '🌴';
+    document.title = `${icon} ${formatTime(remaining)} — 番茄钟`;
+
+    // Session dots
+    updateDots();
+  }
+
+  function updateDots() {
+    const dots = $dots.querySelectorAll('.session-dot');
+    dots.forEach((dot, i) => {
+      dot.classList.remove('done', 'current');
+      if (i < state.pomodorosInRound) {
+        dot.classList.add('done');
+      } else if (i === state.pomodorosInRound && state.phase === PHASE.WORK) {
+        dot.classList.add('current');
+      }
+    });
+    $curSess.textContent = `${state.pomodorosInRound + 1} / 4`;
+    $totalCmp.textContent = state.totalCompleted;
+  }
+
+  // ─── Phase Switching ───────────────────────
+  function resetPhase() {
+    state.running = false;
+    clearInterval(timerId);
+    timerId = null;
+
+    switch (state.phase) {
+      case PHASE.WORK:
+        state.remaining = state.settings.work * 60;
+        state.total = state.settings.work * 60;
+        break;
+      case PHASE.SHORT_BREAK:
+        state.remaining = state.settings.shortBreak * 60;
+        state.total = state.settings.shortBreak * 60;
+        break;
+      case PHASE.LONG_BREAK:
+        state.remaining = state.settings.longBreak * 60;
+        state.total = state.settings.longBreak * 60;
+        break;
+    }
+    updateDisplay();
+  }
+
+  function switchToPhase(newPhase) {
+    state.phase = newPhase;
+    state.running = false;
+    clearInterval(timerId);
+    timerId = null;
+
+    switch (newPhase) {
+      case PHASE.WORK:
+        state.remaining = state.settings.work * 60;
+        state.total = state.settings.work * 60;
+        break;
+      case PHASE.SHORT_BREAK:
+        state.remaining = state.settings.shortBreak * 60;
+        state.total = state.settings.shortBreak * 60;
+        break;
+      case PHASE.LONG_BREAK:
+        state.remaining = state.settings.longBreak * 60;
+        state.total = state.settings.longBreak * 60;
+        break;
+    }
+    updateDisplay();
+  }
+
+  function onTimerComplete() {
+    clearInterval(timerId);
+    timerId = null;
+    state.running = false;
+
+    playAlarm();
+
+    if (state.phase === PHASE.WORK) {
+      // Just finished a work session
+      state.pomodorosInRound++;
+      state.totalCompleted++;
+      saveData();
+      showNotification('🍅 番茄完成！', '专注时间结束，休息一下吧~');
+      showToast('✅ 一个番茄完成！');
+
+      if (state.pomodorosInRound >= 4) {
+        switchToPhase(PHASE.LONG_BREAK);
+        showToast('🌴 长休息时间！');
+      } else {
+        switchToPhase(PHASE.SHORT_BREAK);
+        showToast('☕ 短休息时间~');
+      }
+    } else {
+      // Just finished a break
+      showNotification('⏰ 休息结束', '准备开始新的番茄吧！');
+      showToast('🔔 休息结束，继续加油！');
+      switchToPhase(PHASE.WORK);
+    }
+  }
+
+  // ─── Timer ─────────────────────────────────
+  function startTimer() {
+    if (state.running) return;
+    state.running = true;
+    requestNotificationPermission();
+    updateDisplay();
+
+    timerId = setInterval(() => {
+      state.remaining--;
+      updateDisplay();
+
+      if (state.remaining <= 0) {
+        onTimerComplete();
+      }
+    }, 1000);
+  }
+
+  function pauseTimer() {
+    state.running = false;
+    clearInterval(timerId);
+    timerId = null;
+    updateDisplay();
+  }
+
+  function toggleTimer() {
+    if (state.running) {
+      pauseTimer();
+    } else {
+      startTimer();
+    }
+  }
+
+  function resetTimer() {
+    state.running = false;
+    clearInterval(timerId);
+    timerId = null;
+    state.pomodorosInRound = 0;
+    state.phase = PHASE.WORK;
+    state.remaining = state.settings.work * 60;
+    state.total = state.settings.work * 60;
+    updateDisplay();
+    document.title = '🍅 番茄钟';
+    showToast('🔄 已重置');
+  }
+
+  function skipPhase() {
+    if (state.phase === PHASE.WORK) {
+      // Skip work → go to break
+      state.pomodorosInRound++;
+      state.totalCompleted++;
+      saveData();
+      if (state.pomodorosInRound >= 4) {
+        switchToPhase(PHASE.LONG_BREAK);
+        showToast('🌴 跳过，进入长休息');
+      } else {
+        switchToPhase(PHASE.SHORT_BREAK);
+        showToast('☕ 跳过，进入短休息');
+      }
+    } else {
+      // Skip break → go to work
+      switchToPhase(PHASE.WORK);
+      showToast('🍅 跳过，开始新的番茄');
+    }
+  }
+
+  // ─── Settings ──────────────────────────────
+  function applySettings() {
+    const w = parseInt($inputW.value) || 25;
+    const sb = parseInt($inputSB.value) || 5;
+    const lb = parseInt($inputLB.value) || 60;
+
+    state.settings.work = Math.max(1, Math.min(120, w));
+    state.settings.shortBreak = Math.max(1, Math.min(30, sb));
+    state.settings.longBreak = Math.max(1, Math.min(60, lb));
+
+    saveData();
+    resetTimer();
+    showToast('⚙ 设置已保存');
+  }
+
+  function loadSettingsToInputs() {
+    $inputW.value = state.settings.work;
+    $inputSB.value = state.settings.shortBreak;
+    $inputLB.value = state.settings.longBreak;
+  }
+
+  // ─── Event Listeners ───────────────────────
+  $btnStart.addEventListener('click', toggleTimer);
+  $btnReset.addEventListener('click', resetTimer);
+  $btnSkip.addEventListener('click', skipPhase);
+
+  document.getElementById('btnSettings').addEventListener('click', () => {
+    $settings.classList.toggle('open');
+  });
+
+  [$inputW, $inputSB, $inputLB].forEach(el => {
+    el.addEventListener('change', applySettings);
+  });
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', (e) => {
+    // Ignore when typing in inputs
+    if (e.target.tagName === 'INPUT') return;
+
+    switch (e.code) {
+      case 'Space':
+        e.preventDefault();
+        toggleTimer();
+        break;
+      case 'KeyR':
+        resetTimer();
+        break;
+      case 'KeyS':
+        skipPhase();
+        break;
+    }
+  });
+
+  // Request notification permission on first click (must be user gesture)
+  document.addEventListener('click', requestNotificationPermission, { once: true });
+
+  // ─── Init ──────────────────────────────────
+  loadData();
+  loadSettingsToInputs();
+  resetTimer();
+  updateDots();
+})();
+</script>
+</body>
+</html>
